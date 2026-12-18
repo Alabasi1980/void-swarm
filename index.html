@@ -830,7 +830,7 @@ function collect(type, g) {
 const BAL = {
   missile: { rate: .6, count: [2, 2, 3, 4, 4], dmg: 1.6, perLvl: .15, splash: 3.2, splashMul: .5, v0: 18, vMax: 52, acc: 90, turn: 5, life: 3.5 },
   chain: { rate: [.32, .3, .27, .25, .23], hits: [2, 3, 4, 5, 5], dmg: 2.1, perLvl: .3, falloff: .85, range: 70, lateral: 9, hop: 10, jam: .45, vsBoss: .7 },
-  hole: { cd: [2.2, 2.0, 1.8, 1.6, 1.4], speed: 70, maxZ: -50, minZ: -12 },
+  hole: { cd: [2.6, 2.4, 2.2, 2.0, 1.8], speed: 70, maxZ: -50, minZ: -12, guardZ: -6, follow: 12 },
   beam: { tick: .1, dmg: 2.8, perLvl: .3, width: .5, forkT: .2, forkN: 2, forkDmg: 1.4, hop: 10 },
   grav: { rate: .6, extra: 0, splash: 4.5, splashMul: .7 },
   storm: { cd: 1.8 },
@@ -839,10 +839,12 @@ const BAL = {
   escort: { rate: [.25, .25, .2], dmg: [.4, .4, .55] },
 };
 // singularity presets: H = black hole, G = gravity-missile impact, S = horizon storm
+// guard: the hole sits just ahead of the ship and follows it, so it catches shots aimed at the ship
+// bPull: how hard it bends enemy bullets in; core: radius that swallows them; ret*: swallowed shots fired back on burst
 const HOLE = {
-  H: { life: 1.6, pullR: 11, pull: 40, eatR: 7, tick: 3, zapN: 0, zapR: 0, zapT: 0, zapDmg: 0, explDmg: 10, explLvl: 3, explR: 9, scale: 1, src: 'hole' },
-  G: { life: .75, pullR: 7, pull: 34, eatR: 5, tick: 0, zapN: 0, zapR: 0, zapT: 0, zapDmg: 0, explDmg: 1.5, explLvl: .3, explR: 5, scale: .6, src: 'grav' },
-  S: { life: 3, pullR: 13, pull: 46, eatR: 10, tick: 1.2, zapN: 4, zapR: 16, zapT: .22, zapDmg: 1.5, explDmg: 8, explLvl: 1.5, explR: 9, scale: 1.25, src: 'storm' },
+  H: { life: 2, pullR: 11, pull: 40, eatR: 10, bPull: 160, core: 2.6, tick: 3, zapN: 0, zapR: 0, zapT: 0, zapDmg: 0, explDmg: 6, explLvl: 1.5, explR: 8, scale: .8, guard: true, retMin: 3, retN: 12, retDmg: 1.2, retLvl: .15, src: 'hole' },
+  G: { life: .75, pullR: 7, pull: 34, eatR: 5, bPull: 70, core: 0, tick: 0, zapN: 0, zapR: 0, zapT: 0, zapDmg: 0, explDmg: 1.5, explLvl: .3, explR: 5, scale: .6, guard: false, retMin: 0, retN: 0, retDmg: 0, retLvl: 0, src: 'grav' },
+  S: { life: 3, pullR: 13, pull: 46, eatR: 10, bPull: 70, core: 0, tick: 1.2, zapN: 4, zapR: 16, zapT: .22, zapDmg: 1.5, explDmg: 8, explLvl: 1.5, explR: 9, scale: 1.25, guard: false, retMin: 0, retN: 0, retDmg: 0, retLvl: 0, src: 'storm' },
 };
 const WPN = {
   L: { name: 'الليزر النبضي', col: new THREE.Color(.4, 2.4, 3.2), css: '#4fe3ff' },
@@ -893,13 +895,11 @@ function gainFusion(v) {
   }
 }
 function collectWeapon(t) {
-  if (t === player.wpn || t === player.alt) {
-    if (t === player.alt) [player.wpn, player.alt] = [player.alt, player.wpn];
-    addScore(300); gainFusion(25); toast(`${WPN[t].name}: +طاقة الدمج`); return;
-  }
-  player.alt = player.wpn; player.wpn = t;
+  // a new weapon goes to the reserve slot: picking one up mid-fight never changes what you are firing
+  if (t === player.wpn || t === player.alt) { addScore(300); gainFusion(25); toast(`${WPN[t].name}: +طاقة الدمج`); return; }
+  const lost = player.alt; player.alt = t;
   const k = fuseKey(player.wpn, player.alt);
-  banner(WPN[t].name, k ? `يندمج مع ${WPN[player.alt].name}: ${WPN[k].name}` : `المخزّن: ${WPN[player.alt].name}`, 1700);
+  banner(`${WPN[t].name} في الاحتياطي`, (k ? `يندمج مع ${WPN[player.wpn].name}: ${WPN[k].name}. ` : '') + `للتبديل: Q أو عجلة الفأرة أو زر "تبديل"` + (lost ? ` · خرج ${WPN[lost].name}` : ''), 2000);
 }
 function trySwap() {
   if (state !== 'playing' || player.dead || !player.alt) return;
@@ -945,7 +945,8 @@ function spawnHom(kind, x, y, z, vx, vy, vz, ent, dmg) {
   const m = homs[homN++], P = kind === 'N' ? BAL.needle : BAL.missile;
   Object.assign(m, { kind, x, y, z, ent, dmg, t: 0, spd: Math.hypot(vx, vy, vz), vMax: P.vMax, acc: P.acc, turn: P.turn, life: P.life });
   m.dx = vx / m.spd; m.dy = vy / m.spd; m.dz = vz / m.spd;
-  m.col.copy(kind === 'N' ? WPN.LM.col : kind === 'G' ? WPN.HM.col : WPN.M.col);
+  m.col.copy(kind === 'N' ? WPN.LM.col : kind === 'G' ? WPN.HM.col : WPN.M.col); m.src = null;
+  return m;
 }
 function pickHoming(x, y, z) {
   let best = null, bs = 1e9;
@@ -993,7 +994,7 @@ function updateHoms(dt) {
   homMesh.count = homN; homMesh.instanceMatrix.needsUpdate = true; if (homMesh.instanceColor) homMesh.instanceColor.needsUpdate = true;
 }
 function homImpact(m, ent) {
-  const src = m.kind === 'N' ? 'needle' : m.kind === 'G' ? 'grav' : 'missile';
+  const src = m.src || (m.kind === 'N' ? 'needle' : m.kind === 'G' ? 'grav' : 'missile');
   dmgEnt(ent, m.dmg, m.x, m.y, m.z, src);
   if (m.kind === 'N') { for (let i = 0; i < 3; i++) sparks.emit(m.x, m.y, m.z, rnd(-6, 6), rnd(-6, 6), rnd(-6, 6), m.col.r, m.col.g, m.col.b, .2, 4); return; }
   const P = m.kind === 'G' ? BAL.grav : BAL.missile;
@@ -1091,7 +1092,7 @@ const holes = Array.from({ length: 16 }, () => {
 function spawnHole(kind, x, y, z, flyTo) {
   const h = holes.find(q => !q.on); if (!h) return;
   const P = HOLE[kind], L = lvl();
-  Object.assign(h, P, { on: true, kind, x, y, z, tz: flyTo, t: 0, zt: 0, tt: 0, explDmg: P.explDmg + P.explLvl * (L - 1), zapDmg: P.zapDmg + .2 * (L - 1) });
+  Object.assign(h, P, { on: true, kind, x, y, z, tz: flyTo, t: 0, zt: 0, tt: 0, ate: 0, explDmg: P.explDmg + P.explLvl * (L - 1), zapDmg: P.zapDmg + .2 * (L - 1) });
   h.col.copy(kind === 'S' ? WPN.HZ.col : kind === 'G' ? WPN.HM.col : WPN.H.col);
   h.rg.material.color.copy(h.col); h.halo.material.color.copy(h.col);
   h.g.visible = true; h.g.position.set(x, y, z); h.g.scale.setScalar(.25);
@@ -1116,6 +1117,10 @@ function updateHoles(dt) {
       continue;
     }
     h.t += dt;
+    if (h.guard) { // stay just ahead of the ship, trailing it a little
+      const k = 1 - Math.exp(-BAL.hole.follow * dt);
+      h.x += (player.x - h.x) * k; h.y += (player.y - h.y) * k; h.z = BAL.hole.guardZ; h.g.position.set(h.x, h.y, h.z);
+    }
     const grow = Math.min(1, h.t / .25) * h.scale, pulse = 1 + Math.sin(h.t * 18) * .05;
     h.g.scale.setScalar(grow * pulse); h.rg.rotation.z += dt * 6; h.rg.rotation.x = 1.1;
     h.halo.scale.setScalar(5 + Math.sin(h.t * 9)); h.halo.material.opacity = .8;
@@ -1132,7 +1137,7 @@ function updateHoles(dt) {
       const f = h.pull * (1 - d / h.pullR) + 10;
       _v.set(dx / d, dy / d, dz / d);
       if (e.type === 'drone') e.vel.addScaledVector(_v, f * dt);
-      else if (e.type === 'kami') { if (e.state === 'dash') { e.vel.lerp(_v, Math.min(1, 1.6 * dt)).normalize(); } else e.pos.addScaledVector(_v, Math.min(d, f * .2 * dt)); }
+      else if (e.type === 'kami') { if (h.guard && d < h.core + e.r) { dmgEnt(e, (e.hp + .01) / fireMul(), e.pos.x, e.pos.y, e.pos.z, h.src); continue; } if (e.state === 'dash') { e.vel.lerp(_v, Math.min(1, 1.6 * dt)).normalize(); } else e.pos.addScaledVector(_v, Math.min(d, f * .2 * dt)); }
       else e.pos.addScaledVector(_v, Math.min(d, f * .07 * dt));
     }
     // tick damage near the core, and zaps for the storm
@@ -1153,8 +1158,13 @@ function updateHoles(dt) {
       const b = eBul.items[k]; if (b.t > 8) continue;
       const dx = h.x - b.x, dy = h.y - b.y, dz = h.z - b.z, d = Math.hypot(dx, dy, dz);
       if (d > h.eatR) continue;
-      if (d < 1.7 * h.scale + .4) { b.t = 99; stats.eaten++; continue; }
-      const f = 70 * dt / d; b.vx += dx * f; b.vy += dy * f; b.vz += dz * f;
+      if (d < Math.max(h.core, 1.7 * h.scale + .4)) { b.t = 99; stats.eaten++; h.ate++; continue; }
+      if (h.guard) { // capture: turn the shot toward the core so it can't slip past into the ship
+        const sp = Math.hypot(b.vx, b.vy, b.vz), k = Math.min(1, h.bPull * .05 * dt);
+        b.vx += (dx / d * sp - b.vx) * k; b.vy += (dy / d * sp - b.vy) * k; b.vz += (dz / d * sp - b.vz) * k;
+        continue;
+      }
+      const f = h.bPull * dt / d; b.vx += dx * f; b.vy += dy * f; b.vz += dz * f;
     }
     if (h.t >= h.life) holeBurst(h);
   }
@@ -1163,6 +1173,13 @@ function holeBurst(h) {
   h.on = false; h.g.visible = false;
   for (const t of targets) if (t.ent && entAlive(t.ent) && Math.hypot(t.x - h.x, t.y - h.y, t.z - h.z) - t.r * .5 < h.explR) dmgEnt(t.ent, h.explDmg, t.x, t.y, t.z, h.src);
   for (let k = 0; k < eBul.n; k++) { const b = eBul.items[k]; if (b.t <= 8 && Math.hypot(h.x - b.x, h.y - b.y, h.z - b.z) < h.explR * .8) { b.t = 99; stats.eaten++; } }
+  if (h.retN) { // fire the swallowed shots back as small homing sparks (a few even when it ate nothing)
+    homCount.clear(); const dm = h.retDmg + h.retLvl * (lvl() - 1);
+    for (let k = 0, n = Math.min(h.retN, Math.max(h.retMin, h.ate)); k < n; k++) {
+      const a = k / n * 6.283, m = spawnHom('N', h.x, h.y, h.z - 1, Math.cos(a) * 14, Math.sin(a) * 14, -60, pickHoming(h.x, h.y, h.z), dm);
+      if (m) { m.src = h.src; m.col.copy(h.col); }
+    }
+  }
   if (h.kind === 'G') pop(h.x, h.y, h.z, 1.3, h.col);
   else { const sh = shake; explode(h.x, h.y, h.z, h.kind === 'S' ? 1.6 : 1.3, h.col.clone().multiplyScalar(.5)); shake = Math.min(shake, sh + .2); }
 }
@@ -1226,7 +1243,7 @@ function updateWeapons(dt) {
   } else if (W === 'Z') {
     player.wcd = fireChain() ? BAL.chain.rate[L - 1] : .08;
   } else if (W === 'H') {
-    player.wcd = BAL.hole.cd[L - 1]; spawnHole('H', x, y, -3, holeDepth()); Sfx.launch();
+    player.wcd = BAL.hole.cd[L - 1]; spawnHole('H', x, y, -3, BAL.hole.guardZ); Sfx.launch();
   } else if (W === 'HZ') {
     player.wcd = BAL.storm.cd; spawnHole('S', x, y, -3, holeDepth()); Sfx.launch();
   }
