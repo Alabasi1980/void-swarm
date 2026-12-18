@@ -1,0 +1,14 @@
+{
+  "name": "void-swarm",
+  "private": true,
+  "type": "module",
+  "description": "The game itself needs no install or build. These packages are only for the QA runner in qa/.",
+  "scripts": {
+    "qa": "node qa/run.mjs",
+    "qa:quick": "node qa/run.mjs --flow-secs=90 --boss-secs=60 --weapon-secs=10"
+  },
+  "devDependencies": {
+    "playwright": "^1.49.0",
+    "three": "0.160.0"
+  }
+}
