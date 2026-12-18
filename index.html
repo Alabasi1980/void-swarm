@@ -1299,7 +1299,7 @@ const UPG = [
 let shopNext = 0;
 function openShop(next) {
   for (let k = 0; k < cryN; k++) crystals++;
-  cryN = 0; cryMesh.count = 0;
+  cryN = 0; cryMesh.count = 0; eBul.clear();
   state = 'shop'; shopNext = next;
   $('hud').classList.add('hidden'); renderShop(); $('shop').classList.remove('hidden');
   setTimeout(() => $('nextBtn').focus?.(), 50);
@@ -1396,7 +1396,7 @@ function updateWaves(dt) {
   }
   if (!w.boss && evI >= w.ev.length && enemies.length === 0) {
     between += dt;
-    if (between > 1.8 && wave < WAVES.length - 1) openShop(wave + 1);
+    if (between > 1.8 && wave < WAVES.length - 1 && !player.dead) openShop(wave + 1);
   }
 }
 
