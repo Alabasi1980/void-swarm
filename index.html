@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Void Swarm v0.1</title>
-<meta name="claude:search" content="لعبة إطلاق نار فضائية ثلاثية الأبعاد على طريقة Galaga وGalaxy Attack. يقود اللاعب سفينة من الخلف، ويدمّر أسراب الأعداء والانتحاريين والمدفعيات، ثم يواجه زعيماً له أبراج ونواة. أسلوب نيون على خلفية فضاء داكنة، تعمل بلوحة المفاتيح والفأرة واللمس.">
+<title>Void Swarm v0.2</title>
+<meta name="claude:search" content="لعبة إطلاق نار فضائية ثلاثية الأبعاد على طريقة Galaga وGalaxy Attack. يقود اللاعب سفينة من الخلف، ويدمّر أسراب الأعداء والانتحاريين والمدفعيات بالليزر والصواريخ الموجّهة والبرق والثقوب السوداء، ويدمج الأسلحة، ويشتري التحسينات بالكريستالات، ثم يواجه زعيماً له أبراج ونواة. أسلوب نيون على خلفية فضاء داكنة، تعمل بلوحة المفاتيح والفأرة واللمس.">
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
 </script>
@@ -61,6 +61,29 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .stats{display:flex;gap:26px;justify-content:center;flex-wrap:wrap}
 .stats div{display:flex;flex-direction:column}
 .stats b{font-size:26px}
+.wp{margin-top:6px}
+#wNow{font-weight:900;font-size:17px;text-shadow:0 0 10px currentColor}
+#fus{height:7px;width:150px;border-radius:4px;background:rgba(255,255,255,.1);overflow:hidden;margin:4px 0 2px}
+#fus i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffd54a,#b06bff)}
+#fus.full i{box-shadow:0 0 10px #ffd54a;animation:fz .5s infinite alternate}
+@keyframes fz{to{filter:brightness(1.6)}}
+#fusH{min-height:18px;max-width:240px}
+#cryN{font-size:18px;color:#6fffd2;text-shadow:0 0 10px #2fffc0}
+#tBtns{position:absolute;bottom:26px;left:50%;transform:translateX(-50%);display:flex;gap:10px;pointer-events:auto}
+#tBtns button{padding:10px 18px;font-size:16px}
+#tBtns button.dim{opacity:.45}
+#dbg{position:fixed;top:8px;left:50%;transform:translateX(-50%);font-size:13px;opacity:.75;z-index:3;background:rgba(0,0,0,.4);padding:2px 10px;border-radius:8px}
+.shopGrid{display:grid;grid-template-columns:repeat(2,minmax(140px,250px));gap:10px;margin:6px 0}
+.card{background:rgba(255,255,255,.06);color:#e8f6ff;box-shadow:none;border:1px solid rgba(255,255,255,.2);text-align:start;padding:12px 14px;font-size:15px;display:flex;flex-direction:column;gap:4px;min-height:120px}
+.card:hover:not(:disabled){border-color:#6fffd2}
+.card:disabled{opacity:.45;cursor:default}
+.card .nm{font-size:17px;font-weight:900}
+.card .ds{font-weight:400;opacity:.85;font-size:13px;line-height:1.6}
+.card .ct{color:#6fffd2;font-family:Orbitron,sans-serif;direction:ltr;text-align:end}
+.card .pp{display:flex;gap:3px;direction:ltr;justify-content:flex-end}
+.card .pp b{width:14px;height:6px;border-radius:2px;background:rgba(255,255,255,.15)}
+.card .pp b.on{background:#6fffd2}
+.cryBig{font-size:20px}.cryBig b{color:#6fffd2}
 .ver{position:fixed;bottom:8px;right:12px;font-size:12px;opacity:.4;z-index:6}
 .hidden{display:none!important}
 </style>
@@ -68,7 +91,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 <div id="hud" class="hidden">
   <div class="top">
     <div><div class="lbl">النقاط</div><div id="score" class="num">0</div><div id="combo"></div></div>
-    <div id="wave"><div class="lbl">الموجة</div><div id="waveN" class="num">1 / 6</div></div>
+    <div id="wave"><div class="lbl">الموجة</div><div id="waveN" class="num">1 / 6</div><div class="lbl">كريستال</div><div id="cryN" class="num">0</div></div>
   </div>
   <div id="boss"><div style="font-weight:700">أم الخلية</div><div class="bar"><i id="boB"></i></div></div>
   <div id="banner"><h2 id="bT"></h2><p id="bS"></p></div>
@@ -79,22 +102,36 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
   <div class="wl">
     <div class="lbl">مستوى السلاح</div><div class="pips" id="pips"><b></b><b></b><b></b><b></b><b></b></div>
     <div class="lbl">المناورة</div><div id="dash"><i id="dashI"></i></div>
+    <div class="wp"><div class="lbl">السلاح</div><div id="wNow"></div><div id="wAlt" class="lbl"></div></div>
+    <div class="lbl">طاقة الدمج</div><div id="fus"><i id="fusI"></i></div><div id="fusH" class="lbl"></div>
   </div>
+  <div id="tBtns" class="hidden"><button class="alt" id="swapBtn">تبديل</button><button id="fuseBtn" class="dim">دمج</button></div>
 </div>
 
 <div id="menu" class="scr">
   <h1>VOID SWARM</h1>
-  <p>سرب الفراغ: أسراب غريبة تتقدم نحو المجرة. دمّر ست موجات، واجمع الترقيات، ثم واجه أم الخلية.</p>
+  <p>سرب الفراغ: أسراب غريبة تتقدم نحو المجرة. دمّر ست موجات، واجمع الأسلحة وادمجها، واشترِ التحسينات بالكريستالات، ثم واجه أم الخلية.</p>
   <div class="keys">
     <span>WASD / الأسهم</span><span>تحريك السفينة</span>
     <span>الفأرة</span><span>السفينة تتبع المؤشر</span>
     <span>Shift / Space</span><span>مناورة سريعة لا تُصاب فيها</span>
+    <span>Q / عجلة الفأرة</span><span>تبديل السلاح المخزّن</span>
+    <span>F / E</span><span>دمج السلاحين عند امتلاء طاقة الدمج</span>
     <span>P / Esc</span><span>إيقاف مؤقت</span>
-    <span>اللمس</span><span>اسحب للتحريك، ولمسة بإصبعين للمناورة</span>
+    <span>اللمس</span><span>اسحب للتحريك، ولمسة بإصبعين للمناورة، وزرّا التبديل والدمج</span>
   </div>
   <p class="lbl">الإطلاق تلقائي. الدائرة أمام السفينة تُظهر خط النار.</p>
   <div class="row"><button id="startBtn">ابدأ المهمة</button></div>
   <table class="hs" id="hsMenu"></table>
+</div>
+
+<div id="shop" class="scr hidden">
+  <h2>متجر الترسانة</h2>
+  <p class="lbl">التحسينات تبقى معك حتى نهاية الجولة، وفي الجولة الأصعب بعدها</p>
+  <div class="cryBig"><span class="lbl">كريستال</span> <b id="shopCry" class="num">0</b></div>
+  <div class="shopGrid" id="shopGrid"></div>
+  <div class="row"><button id="nextBtn">الموجة التالية</button></div>
+  <p class="lbl">اضغط 1 إلى 4 للشراء، وEnter للمتابعة</p>
 </div>
 
 <div id="pause" class="scr hidden">
@@ -108,13 +145,15 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
     <div><span class="lbl">النقاط</span><b id="ovS" class="num">0</b></div>
     <div><span class="lbl">الموجة</span><b id="ovW" class="num">1</b></div>
     <div><span class="lbl">أعداء دُمّروا</span><b id="ovK" class="num">0</b></div>
+    <div><span class="lbl">كريستال</span><b id="ovC" class="num">0</b></div>
   </div>
   <p id="ovRec" style="color:var(--gd)"></p>
   <div class="row"><button id="againBtn">العب مرة أخرى</button><button class="alt hidden" id="endlessBtn">تابع: جولة أصعب</button><button class="alt" id="menuBtn">القائمة</button></div>
   <table class="hs" id="hsOver"></table>
 </div>
 <div id="fps" class="num"></div>
-<div class="ver">v0.1 · النواة</div>
+<div id="dbg" class="hidden"></div>
+<div class="ver">v0.2 · الترسانة</div>
 
 <script type="module">
 import * as THREE from 'three';
@@ -131,6 +170,8 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const isMobile = matchMedia('(pointer:coarse)').matches;
 const BX = 14, BY = 8;
 const glow = (r, g, b) => new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b), toneMapped: false });
+const HASH = location.hash, TEST = HASH.startsWith('#test');
+const T_BOSS = TEST && HASH.includes('boss'), T_WPN = TEST && HASH.includes('weapons'), T_SHOP = TEST && HASH.includes('shop');
 
 // ---------- renderer / scene ----------
 const renderer = new THREE.WebGLRenderer({ antialias: !isMobile, powerPreference: 'high-performance' });
@@ -282,7 +323,7 @@ class Particles {
 const sparks = new Particles(isMobile ? 2500 : 5000, .55);
 const flares = new Particles(isMobile ? 900 : 1800, 2.4);
 
-const rings = Array.from({ length: 24 }, () => {
+const rings = Array.from({ length: 48 }, () => {
   const m = new THREE.Mesh(new THREE.RingGeometry(.86, 1, 56), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
   m.visible = false; scene.add(m); return { m, t: 0, d: 1, s: 1 };
 });
@@ -332,6 +373,13 @@ const Sfx = {
   power() { [660, 880, 1320].forEach((f, i) => this.tone('sine', f, f * 1.01, .14, .12, i * .07)); },
   alarm() { for (let i = 0; i < 3; i++) { this.tone('square', 440, 430, .22, .07, i * .5); this.tone('square', 330, 320, .22, .07, i * .5 + .25); } },
   dash() { this.burst(.25, 4000, 500, .12); this.tone('sine', 300, 900, .18, .08); },
+  gate(k, gap) { if (!this.ctx) return false; const n = this.ctx.currentTime; if (n - (this['_' + k] || 0) < gap) return false; this['_' + k] = n; return true; },
+  pop() { if (this.gate('pop', .06)) { this.burst(.2, 2200, 160, .12); this.tone('sine', 160, 50, .18, .1); } },
+  launch() { if (this.gate('launch', .08)) { this.burst(.22, 900, 3000, .05); this.tone('triangle', 200, 700, .16, .03); } },
+  zap() { if (this.gate('zap', .07)) { this.tone('sawtooth', 2400, 260, .08, .035); this.burst(.07, 6000, 2000, .06); } },
+  hole() { this.tone('sine', 700, 40, .7, .14); this.burst(.6, 300, 60, .1); },
+  coin() { if (this.gate('coin', .05)) this.tone('sine', 1800, 2400, .06, .03); },
+  deny() { this.tone('square', 200, 150, .12, .05); },
 };
 
 // ---------- player ----------
@@ -372,7 +420,22 @@ const P = buildPlayer(); scene.add(P.g.parent ? P.g : P.g);
 const pLight = new THREE.PointLight(0x40d8ff, 6, 14); scene.add(pLight);
 const reticle = new THREE.Mesh(new THREE.RingGeometry(.55, .7, 32), new THREE.MeshBasicMaterial({ color: new THREE.Color(.4, 1.6, 2), transparent: true, opacity: .55, depthWrite: false, toneMapped: false }));
 scene.add(reticle);
-const player = { x: 0, y: 0, vx: 0, vy: 0, shield: 100, hull: 100, wl: 1, fireT: 0, inv: 0, dashT: 0, dashCd: 0, dvx: 0, dvy: 0, noHit: 9, bubbleT: 0, dead: false };
+const player = { x: 0, y: 0, vx: 0, vy: 0, shield: 100, hull: 100, wl: 1, fireT: 0, inv: 0, dashT: 0, dashCd: 0, dvx: 0, dvy: 0, noHit: 9, bubbleT: 0, dead: false,
+  wpn: 'L', alt: null, fused: null, fusion: 0, wcd: 0, fusReady: false };
+
+// ---------- escorts ----------
+function buildEscort() {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.ConeGeometry(.3, 1.6, 6).rotateX(-Math.PI / 2), shipMat);
+  const wing = new THREE.Mesh(new THREE.BoxGeometry(1.7, .06, .5), darkMat); wing.position.z = .3;
+  const tipG = new THREE.SphereGeometry(.1, 8, 6);
+  const t1 = new THREE.Mesh(tipG, glow(.5, 3, 2)); t1.position.set(.85, 0, .35);
+  const t2 = t1.clone(); t2.position.x = -.85;
+  const eng = new THREE.Mesh(new THREE.CircleGeometry(.16, 12), glow(.5, 3, 2)); eng.position.z = .82;
+  g.add(body, wing, t1, t2, eng); g.visible = false; scene.add(g);
+  return { g, fireT: rnd(0, .2), x: 0, y: 0, z: 0 };
+}
+const escorts = [buildEscort(), buildEscort()];
 
 // ---------- bullets ----------
 class BulletPool {
@@ -381,9 +444,10 @@ class BulletPool {
     this.max = max; this.n = 0; this.items = Array.from({ length: max }, () => ({}));
     scene.add(this.mesh);
   }
-  spawn(x, y, z, vx, vy, vz, dmg) {
+  spawn(x, y, z, vx, vy, vz, dmg, src = 'laser') {
     if (this.n >= this.max) return;
-    const b = this.items[this.n++]; b.x = x; b.y = y; b.z = z; b.vx = vx; b.vy = vy; b.vz = vz; b.dmg = dmg; b.t = 0;
+    const b = this.items[this.n++]; b.x = x; b.y = y; b.z = z; b.vx = vx; b.vy = vy; b.vz = vz; b.dmg = dmg; b.t = 0; b.src = src;
+    if (this === eBul) stats.shots++;
   }
   update(dt, fn) {
     let i = 0;
@@ -588,9 +652,13 @@ function killEnemy(e, byPlayer = true) {
         if (q < 12) o.vel.addScaledVector(_v.normalize(), 26 * (1 - q / 12));
       }
     }
-    sinceDrop++;
-    if (e.type === 'gun') dropPower(e.pos, Math.random() < .5 ? 'W' : (Math.random() < .5 ? 'S' : 'R'));
+    const src = e.lastSrc || 'laser'; stats.kills[src] = (stats.kills[src] || 0) + 1;
+    dropCrystals(e.pos, e.type === 'gun' ? 5 : 1);
+    gainFusion(BAL.fusion.gain[e.type]);
+    sinceDrop++; sinceWpn++;
+    if (e.type === 'gun') { const r = Math.random(); if (r < .25) dropPower(e.pos, 'W'); else if (r < .5) dropWeapon(e.pos); else dropPower(e.pos, Math.random() < .5 ? 'S' : 'R'); }
     else if (sinceDrop >= 16) { sinceDrop = 0; dropPower(e.pos, 'W'); }
+    else if (sinceWpn >= 24) { sinceWpn = 0; dropWeapon(e.pos); }
     else if (Math.random() < .035) dropPower(e.pos, Math.random() < .55 ? 'S' : 'R');
   }
   removeEnemy(e);
@@ -645,12 +713,13 @@ function bossHit(dmg, x, y, z, part) {
   Sfx.hit();
   if (part === 'core') {
     boss.coreHp -= dmg; boss.flash = .06; boss.coreMat.emissive.setRGB(3, 3, 3);
-    if (boss.coreHp <= 0 && boss.state === 'fight') { boss.state = 'die'; boss.dieT = 0; addScore(10000); kills++; eBul.clear(); hitStop = .35; }
+    if (boss.coreHp <= 0 && boss.state === 'fight') { boss.state = 'die'; boss.dieT = 0; addScore(10000); kills++; eBul.clear(); hitStop = .35; crystals += 40; }
   } else {
     const t = part; t.hp -= dmg; t.flash = .06; t.mat.emissive.setRGB(3, 3, 3);
     if (t.hp <= 0 && t.alive) {
       t.alive = false; t.g.visible = false; t.g.getWorldPosition(t.wp);
       explode(t.wp.x, t.wp.y, t.wp.z, 2.4, new THREE.Color(1.2, .5, .1)); addScore(1500); kills++; hitStop = .15;
+      dropCrystals(t.wp, 8); gainFusion(BAL.fusion.gain.turret);
       if (boss.turrets.every(q => !q.alive)) {
         boss.phase = 2; boss.shield.visible = false; banner('النواة مكشوفة!', 'اضرب القلب الآن', 1800); shake = 1.4;
         ring(boss.g.position.x, boss.g.position.y, boss.g.position.z, 22, new THREE.Color(.5, 2, 3), .9);
@@ -719,11 +788,20 @@ function radial(n, speed) {
 // ---------- powerups ----------
 const PW = { W: [new THREE.Color(.4, 2.4, 3.2), 'ترقية السلاح'], S: [new THREE.Color(.5, 1, 3.4), 'درع كامل'], R: [new THREE.Color(.5, 3, .9), 'إصلاح الهيكل'] };
 const pwGeo = { W: new THREE.ConeGeometry(.45, .9, 4), S: new THREE.TorusGeometry(.38, .12, 8, 20), R: new THREE.OctahedronGeometry(.45) };
+// weapon capsules: type 'cL' 'cM' 'cZ' 'cH' (shell is a box so they read differently from the round power-ups)
+const capShell = new THREE.BoxGeometry(1.3, 1.3, 1.3);
+const capGeo = { L: new THREE.BoxGeometry(.18, .18, .9), M: new THREE.ConeGeometry(.28, .9, 6), Z: new THREE.TetrahedronGeometry(.5), H: new THREE.TorusGeometry(.34, .14, 8, 20) };
 const pwShell = new THREE.IcosahedronGeometry(1.05, 0);
+function dropWeapon(pos) {
+  let c = ['L', 'M', 'Z', 'H'].filter(t => t !== player.wpn && t !== player.alt);
+  if (!c.length) c = ['L', 'M', 'Z', 'H'].filter(t => t !== player.wpn);
+  dropPower(pos, 'c' + c[(Math.random() * c.length) | 0]);
+}
 function dropPower(pos, type) {
-  const [col] = PW[type], g = new THREE.Group();
-  const shell = new THREE.Mesh(pwShell, new THREE.MeshBasicMaterial({ color: col, wireframe: true, toneMapped: false }));
-  const core = new THREE.Mesh(pwGeo[type], new THREE.MeshBasicMaterial({ color: col, toneMapped: false }));
+  const cap = type[0] === 'c', wt = type[1];
+  const col = cap ? WPN[wt].col : PW[type][0], g = new THREE.Group();
+  const shell = new THREE.Mesh(cap ? capShell : pwShell, new THREE.MeshBasicMaterial({ color: col, wireframe: true, toneMapped: false }));
+  const core = new THREE.Mesh(cap ? capGeo[wt] : pwGeo[type], new THREE.MeshBasicMaterial({ color: col, toneMapped: false }));
   const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: col, blending: THREE.AdditiveBlending, depthWrite: false, opacity: .6 }));
   halo.scale.setScalar(3.2); g.add(shell, core, halo); g.position.copy(pos); scene.add(g);
   powerups.push({ type, g, shell, core, t: 0 });
@@ -740,10 +818,518 @@ function updatePowerups(dt) {
   });
 }
 function collect(type, g) {
+  if (type[0] === 'c') { Sfx.power(); ring(g.x, g.y, g.z, 5, WPN[type[1]].col, .4); collectWeapon(type[1]); return; }
   Sfx.power(); ring(g.x, g.y, g.z, 5, PW[type][0], .4);
   if (type === 'W') { if (player.wl < 5) player.wl++; else addScore(1000); toast(player.wl < 5 ? `${PW.W[1]}: ${player.wl}` : 'السلاح في أقصاه: +1000'); }
-  if (type === 'S') { player.shield = 100; player.bubbleT = 3; player.inv = Math.max(player.inv, 3); toast(PW.S[1]); }
+  if (type === 'S') { player.shield = maxSh(); player.bubbleT = 3; player.inv = Math.max(player.inv, 3); toast(PW.S[1]); }
   if (type === 'R') { player.hull = Math.min(100, player.hull + 35); toast(PW.R[1]); }
+}
+
+// ---------- weapons ----------
+// central balance table: every number that decides how strong a weapon is lives here
+const BAL = {
+  missile: { rate: .6, count: [2, 2, 3, 4, 4], dmg: 1.6, perLvl: .15, splash: 3.2, splashMul: .5, v0: 18, vMax: 52, acc: 90, turn: 5, life: 3.5 },
+  chain: { rate: [.32, .3, .27, .25, .23], hits: [2, 3, 4, 5, 5], dmg: 2.1, perLvl: .3, falloff: .85, range: 70, lateral: 9, hop: 10, jam: .45, vsBoss: .7 },
+  hole: { cd: [2.2, 2.0, 1.8, 1.6, 1.4], speed: 70, maxZ: -50, minZ: -12 },
+  beam: { tick: .1, dmg: 2.8, perLvl: .3, width: .5, forkT: .2, forkN: 2, forkDmg: 1.4, hop: 10 },
+  grav: { rate: .6, extra: 0, splash: 4.5, splashMul: .7 },
+  storm: { cd: 1.8 },
+  needle: { rate: 1 / 7, dmg: .8, perLvl: .1, v0: 90, vMax: 120, acc: 120, turn: 10, life: 1.6 },
+  fusion: { drain: 9, gain: { drone: 3, kami: 4, gun: 12, turret: 20 } },
+  escort: { rate: [.25, .25, .2], dmg: [.4, .4, .55] },
+};
+// singularity presets: H = black hole, G = gravity-missile impact, S = horizon storm
+const HOLE = {
+  H: { life: 1.6, pullR: 11, pull: 40, eatR: 7, tick: 3, zapN: 0, zapR: 0, zapT: 0, zapDmg: 0, explDmg: 10, explLvl: 3, explR: 9, scale: 1, src: 'hole' },
+  G: { life: .75, pullR: 7, pull: 34, eatR: 5, tick: 0, zapN: 0, zapR: 0, zapT: 0, zapDmg: 0, explDmg: 1.5, explLvl: .3, explR: 5, scale: .6, src: 'grav' },
+  S: { life: 3, pullR: 13, pull: 46, eatR: 10, tick: 1.2, zapN: 4, zapR: 16, zapT: .22, zapDmg: 1.5, explDmg: 8, explLvl: 1.5, explR: 9, scale: 1.25, src: 'storm' },
+};
+const WPN = {
+  L: { name: 'الليزر النبضي', col: new THREE.Color(.4, 2.4, 3.2), css: '#4fe3ff' },
+  M: { name: 'الصواريخ الموجّهة', col: new THREE.Color(3.2, 1.1, .25), css: '#ff8a3d' },
+  Z: { name: 'البرق المتسلسل', col: new THREE.Color(2.6, 2.4, .6), css: '#ffe45a' },
+  H: { name: 'الثقب الأسود', col: new THREE.Color(1.6, .5, 3.2), css: '#b06bff' },
+  LZ: { name: 'الشعاع المتفرع', col: new THREE.Color(1.6, 2.6, 2), css: '#a8ffe0' },
+  HM: { name: 'صواريخ الجاذبية', col: new THREE.Color(2.6, .7, 2.6), css: '#ff7ae0' },
+  HZ: { name: 'عاصفة الأفق', col: new THREE.Color(2, 1.6, 3.2), css: '#c9b6ff' },
+  LM: { name: 'إبر التعقب', col: new THREE.Color(1.2, 3, 1.4), css: '#8dff7a' },
+};
+const fuseKey = (a, b) => { if (!a || !b || a === b) return null; const k = [a, b].sort().join(''); return k.length === 2 && WPN[k] ? k : null; };
+const curW = () => player.fused || player.wpn;
+const lvl = () => player.wl;
+const stats = { dmg: {}, kills: {}, eaten: 0, shots: 0 };
+
+let crystals = 0, sinceWpn = 16;
+const upg = { shield: 0, speed: 0, fire: 0, escort: 0 };
+const maxSh = () => 100 + 20 * upg.shield;
+const spdMul = () => 1 + .1 * upg.speed;
+const dashMax = () => 1.4 - .15 * upg.speed;
+const fireMul = () => 1 + .12 * upg.fire;
+const escortN = () => Math.min(2, upg.escort);
+
+function entAlive(ent) {
+  if (!ent) return false;
+  if (ent === 'core') return !!boss && boss.state === 'fight' && boss.phase === 2;
+  if (ent.type) return !ent.dead;
+  return ent.alive && !!boss && boss.state !== 'die';
+}
+function entPos(ent) { return ent === 'core' ? boss.g.position : ent.type ? ent.pos : ent.wp; }
+function dmgEnt(ent, dmg, x, y, z, src) {
+  if (!entAlive(ent)) return;
+  dmg *= fireMul();
+  if (src === 'chain' && !ent.type) dmg *= BAL.chain.vsBoss; // the boss's armour grounds most of a lightning strike
+  stats.dmg[src] = (stats.dmg[src] || 0) + dmg;
+  if (ent === 'core') bossHit(dmg, x, y, z, 'core');
+  else if (ent.type) { ent.lastSrc = src; hitEnemy(ent, dmg, x, y, z); }
+  else bossHit(dmg, x, y, z, ent);
+}
+function gainFusion(v) {
+  if (player.fused || !v) return;
+  player.fusion = Math.min(100, player.fusion + v);
+  if (player.fusion >= 100 && !player.fusReady) {
+    player.fusReady = true;
+    const k = fuseKey(player.wpn, player.alt);
+    toast(k ? `الدمج جاهز: ${WPN[k].name}` : 'طاقة الدمج ممتلئة');
+  }
+}
+function collectWeapon(t) {
+  if (t === player.wpn || t === player.alt) {
+    if (t === player.alt) [player.wpn, player.alt] = [player.alt, player.wpn];
+    addScore(300); gainFusion(25); toast(`${WPN[t].name}: +طاقة الدمج`); return;
+  }
+  player.alt = player.wpn; player.wpn = t;
+  const k = fuseKey(player.wpn, player.alt);
+  banner(WPN[t].name, k ? `يندمج مع ${WPN[player.alt].name}: ${WPN[k].name}` : `المخزّن: ${WPN[player.alt].name}`, 1700);
+}
+function trySwap() {
+  if (state !== 'playing' || player.dead || !player.alt) return;
+  [player.wpn, player.alt] = [player.alt, player.wpn]; player.wcd = Math.min(player.wcd, .15);
+  if (!player.fused) toast(WPN[player.wpn].name);
+}
+function tryFuse() {
+  if (state !== 'playing' || player.dead || player.fused) return;
+  const k = fuseKey(player.wpn, player.alt);
+  if (!player.alt) { Sfx.deny(); toast('تحتاج سلاحين لتدمجهما'); return; }
+  if (!k) { Sfx.deny(); toast('هذان السلاحان لا يندمجان'); return; }
+  if (player.fusion < 100) { Sfx.deny(); toast('طاقة الدمج لم تمتلئ بعد'); return; }
+  player.fused = k; player.wcd = 0; player.fusReady = false;
+  banner(WPN[k].name, 'دمج نشط', 1400); Sfx.power(); ring(player.x, player.y, 0, 7, WPN[k].col, .5);
+}
+
+// targets usable by homing and area weapons (the boss shield is not one)
+function nearestTarget(x, y, z, maxD, skip, frontOnly) {
+  let best = null, bd = maxD;
+  for (const t of targets) {
+    if (!t.ent || !entAlive(t.ent) || (skip && skip.includes(t.ent))) continue;
+    if (frontOnly && t.z > -3) continue;
+    const d = Math.hypot(t.x - x, t.y - y, t.z - z) - t.r * .5;
+    if (d < bd) { bd = d; best = t; }
+  }
+  return best;
+}
+function pop(x, y, z, s, col) {
+  const n = 12 * s;
+  for (let i = 0; i < n; i++) { _v.set(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).normalize().multiplyScalar(rnd(4, 16) * s); sparks.emit(x, y, z, _v.x, _v.y, _v.z, col.r, col.g, col.b, rnd(.2, .45), 3); }
+  ring(x, y, z, 2.8 * s, col, .3); Sfx.pop();
+}
+
+// --- homing projectiles (missiles, gravity missiles, seeker needles): one pooled InstancedMesh
+const HOM_MAX = 160, FWD = new THREE.Vector3(0, 0, -1);
+const homMesh = new THREE.InstancedMesh(new THREE.ConeGeometry(.2, 1, 6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), HOM_MAX);
+homMesh.frustumCulled = false; homMesh.count = 0; scene.add(homMesh);
+homMesh.setColorAt(0, new THREE.Color(1, 1, 1));
+const homs = Array.from({ length: HOM_MAX }, () => ({ col: new THREE.Color() })); let homN = 0;
+const homCount = new Map();
+function spawnHom(kind, x, y, z, vx, vy, vz, ent, dmg) {
+  if (homN >= HOM_MAX) return;
+  const m = homs[homN++], P = kind === 'N' ? BAL.needle : BAL.missile;
+  Object.assign(m, { kind, x, y, z, ent, dmg, t: 0, spd: Math.hypot(vx, vy, vz), vMax: P.vMax, acc: P.acc, turn: P.turn, life: P.life });
+  m.dx = vx / m.spd; m.dy = vy / m.spd; m.dz = vz / m.spd;
+  m.col.copy(kind === 'N' ? WPN.LM.col : kind === 'G' ? WPN.HM.col : WPN.M.col);
+}
+function pickHoming(x, y, z) {
+  let best = null, bs = 1e9;
+  for (const t of targets) {
+    if (!t.ent || !entAlive(t.ent) || t.z > -3) continue;
+    const s = Math.hypot(t.x - x, t.y - y, t.z - z) + 12 * (homCount.get(t.ent) || 0);
+    if (s < bs) { bs = s; best = t; }
+  }
+  if (best) homCount.set(best.ent, (homCount.get(best.ent) || 0) + 1);
+  return best ? best.ent : null;
+}
+function updateHoms(dt) {
+  let i = 0;
+  while (i < homN) {
+    const m = homs[i]; m.t += dt;
+    let dead = m.t > m.life || m.z < -240 || m.z > 20;
+    if (!dead) {
+      if (!entAlive(m.ent)) { const nt = nearestTarget(m.x, m.y, m.z, 90, null, true); m.ent = nt ? nt.ent : null; }
+      m.spd = Math.min(m.vMax, m.spd + m.acc * dt);
+      if (m.ent) {
+        const p = entPos(m.ent);
+        _v.set(p.x - m.x, p.y - m.y, p.z - m.z).normalize();
+        const k = Math.min(1, m.turn * dt);
+        m.dx += (_v.x - m.dx) * k; m.dy += (_v.y - m.dy) * k; m.dz += (_v.z - m.dz) * k;
+        const l = Math.hypot(m.dx, m.dy, m.dz) || 1; m.dx /= l; m.dy /= l; m.dz /= l;
+      }
+      m.x += m.dx * m.spd * dt; m.y += m.dy * m.spd * dt; m.z += m.dz * m.spd * dt;
+      if (m.kind !== 'N' || Math.random() < .4) flares.emit(m.x - m.dx, m.y - m.dy, m.z - m.dz, rnd(-.5, .5), rnd(-.5, .5), rnd(-.5, .5), m.col.r * .8, m.col.g * .8, m.col.b * .8, m.kind === 'N' ? .1 : .22, 2);
+      for (const t of targets) {
+        if (!t.ent || !entAlive(t.ent)) continue;
+        const dx = m.x - t.x, dy = m.y - t.y, dz = m.z - t.z, rr = t.r + .4;
+        if (dx * dx + dy * dy + dz * dz < rr * rr) { homImpact(m, t.ent); dead = true; break; }
+      }
+    }
+    if (dead) { const L = homs[homN - 1]; homs[homN - 1] = m; homs[i] = L; homN--; }
+    else i++;
+  }
+  for (let k = 0; k < homN; k++) {
+    const m = homs[k];
+    _q.setFromUnitVectors(FWD, _v.set(m.dx, m.dy, m.dz));
+    const sc = m.kind === 'N' ? .55 : 1;
+    _m.compose(_v.set(m.x, m.y, m.z), _q, _s.set(sc, sc, m.kind === 'N' ? 1.6 : 1));
+    homMesh.setMatrixAt(k, _m); homMesh.setColorAt(k, m.col);
+  }
+  homMesh.count = homN; homMesh.instanceMatrix.needsUpdate = true; if (homMesh.instanceColor) homMesh.instanceColor.needsUpdate = true;
+}
+function homImpact(m, ent) {
+  const src = m.kind === 'N' ? 'needle' : m.kind === 'G' ? 'grav' : 'missile';
+  dmgEnt(ent, m.dmg, m.x, m.y, m.z, src);
+  if (m.kind === 'N') { for (let i = 0; i < 3; i++) sparks.emit(m.x, m.y, m.z, rnd(-6, 6), rnd(-6, 6), rnd(-6, 6), m.col.r, m.col.g, m.col.b, .2, 4); return; }
+  const P = m.kind === 'G' ? BAL.grav : BAL.missile;
+  for (const t of targets) {
+    if (!t.ent || t.ent === ent || !entAlive(t.ent)) continue;
+    if (Math.hypot(t.x - m.x, t.y - m.y, t.z - m.z) - t.r * .5 < P.splash) dmgEnt(t.ent, m.dmg * P.splashMul, t.x, t.y, t.z, src);
+  }
+  pop(m.x, m.y, m.z, 1, m.col);
+  if (m.kind === 'G') spawnHole('G', m.x, m.y, m.z, null);
+}
+
+// --- lightning arcs: pooled, redrawn as jagged line segments every frame
+const ARC_MAX = 180, ARC_SEG = 7, ARC_V = ARC_MAX * ARC_SEG * 4;
+const arcPos = new Float32Array(ARC_V * 3), arcCol = new Float32Array(ARC_V * 3), arcGeo = new THREE.BufferGeometry();
+arcGeo.setAttribute('position', new THREE.BufferAttribute(arcPos, 3)); arcGeo.setAttribute('color', new THREE.BufferAttribute(arcCol, 3));
+const arcLines = new THREE.LineSegments(arcGeo, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+arcLines.frustumCulled = false; scene.add(arcLines);
+const arcs = Array.from({ length: ARC_MAX }, () => ({})); let arcN = 0;
+function addArc(x1, y1, z1, x2, y2, z2, col, life = .14) {
+  if (arcN >= ARC_MAX) return;
+  Object.assign(arcs[arcN++], { x1, y1, z1, x2, y2, z2, r: col.r, g: col.g, b: col.b, life, ml: life });
+  flares.emit(x2, y2, z2, 0, 0, 0, col.r, col.g, col.b, .12, 0);
+}
+function updateArcs(dt) {
+  let i = 0, v = 0;
+  while (i < arcN) {
+    const a = arcs[i]; a.life -= dt;
+    if (a.life <= 0) { const L = arcs[arcN - 1]; arcs[arcN - 1] = a; arcs[i] = L; arcN--; continue; }
+    const f = a.life / a.ml, len = Math.hypot(a.x2 - a.x1, a.y2 - a.y1, a.z2 - a.z1), amp = Math.min(2.2, len * .09);
+    for (let strand = 0; strand < 2; strand++) {
+      let px = a.x1, py = a.y1, pz = a.z1;
+      const c = strand ? .55 * f : f;
+      for (let s = 1; s <= ARC_SEG; s++) {
+        const t = s / ARC_SEG, j = s === ARC_SEG ? 0 : amp * Math.sin(Math.PI * t);
+        const nx = a.x1 + (a.x2 - a.x1) * t + rnd(-j, j), ny = a.y1 + (a.y2 - a.y1) * t + rnd(-j, j), nz = a.z1 + (a.z2 - a.z1) * t + rnd(-j, j) * .5;
+        let k = v * 3;
+        arcPos[k] = px; arcPos[k + 1] = py; arcPos[k + 2] = pz; arcPos[k + 3] = nx; arcPos[k + 4] = ny; arcPos[k + 5] = nz;
+        arcCol[k] = arcCol[k + 3] = a.r * c; arcCol[k + 1] = arcCol[k + 4] = a.g * c; arcCol[k + 2] = arcCol[k + 5] = a.b * c;
+        v += 2; px = nx; py = ny; pz = nz;
+      }
+    }
+    i++;
+  }
+  arcGeo.setDrawRange(0, v); arcGeo.attributes.position.needsUpdate = true; arcGeo.attributes.color.needsUpdate = true;
+}
+const chainHit = [];
+function chainFrom(x0, y0, z0, first, n, dmg, falloff, hop, src, col) {
+  chainHit.length = 0;
+  let cur = first, px = x0, py = y0, pz = z0, d = dmg;
+  while (cur && chainHit.length < n) {
+    chainHit.push(cur.ent);
+    addArc(px, py, pz, cur.x, cur.y, cur.z, col);
+    dmgEnt(cur.ent, d, cur.x, cur.y, cur.z + cur.r * .5, src);
+    jam(cur.ent);
+    px = cur.x; py = cur.y; pz = cur.z; d *= falloff;
+    cur = nearestTarget(px, py, pz, hop, chainHit, false);
+  }
+  if (chainHit.length) Sfx.zap();
+  return chainHit.length;
+}
+// lightning scrambles what it hits: shots and kamikaze dives are delayed, a gunship's burst is cut
+function jam(ent) {
+  const j = BAL.chain.jam;
+  if (ent === 'core' || !entAlive(ent)) return;
+  if (!ent.type) { ent.fireT = Math.min(ent.fireT + j * .6, 2.5); return; }
+  if (ent.type === 'kami') { if (ent.state === 'aim') ent.t = Math.max(0, ent.t - j); return; }
+  if (ent.type === 'gun') ent.burst = 0;
+  if (ent.fireT !== undefined) ent.fireT = Math.min(ent.fireT + j, 6);
+}
+function fireChain() {
+  const P = BAL.chain, L = lvl();
+  let best = null, bs = 1e9;
+  for (const t of targets) {
+    if (!t.ent || !entAlive(t.ent) || t.z > -2 || t.z < -P.range) continue;
+    const lat = Math.hypot(t.x - player.x, t.y - player.y) - t.r;
+    if (lat > P.lateral) continue;
+    const sc = lat + Math.abs(t.z) * .08;
+    if (sc < bs) { bs = sc; best = t; }
+  }
+  if (!best) return false;
+  chainFrom(player.x, player.y, -2.4, best, P.hits[L - 1], P.dmg + P.perLvl * (L - 1), P.falloff, P.hop, 'chain', WPN.Z.col);
+  return true;
+}
+
+// --- singularities (black hole, gravity-missile impact, horizon storm): fixed pool
+const holeCoreGeo = new THREE.SphereGeometry(1, 20, 14), holeRingGeo = new THREE.TorusGeometry(1.9, .13, 8, 48);
+const holes = Array.from({ length: 16 }, () => {
+  const g = new THREE.Group();
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+  const rg = new THREE.Mesh(holeRingGeo, new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }));
+  const core = new THREE.Mesh(holeCoreGeo, new THREE.MeshBasicMaterial({ color: 0x000000, fog: false }));
+  g.add(halo, rg, core); g.visible = false; scene.add(g);
+  return { g, halo, rg, core, on: false, col: new THREE.Color() };
+});
+function spawnHole(kind, x, y, z, flyTo) {
+  const h = holes.find(q => !q.on); if (!h) return;
+  const P = HOLE[kind], L = lvl();
+  Object.assign(h, P, { on: true, kind, x, y, z, tz: flyTo, t: 0, zt: 0, tt: 0, explDmg: P.explDmg + P.explLvl * (L - 1), zapDmg: P.zapDmg + .2 * (L - 1) });
+  h.col.copy(kind === 'S' ? WPN.HZ.col : kind === 'G' ? WPN.HM.col : WPN.H.col);
+  h.rg.material.color.copy(h.col); h.halo.material.color.copy(h.col);
+  h.g.visible = true; h.g.position.set(x, y, z); h.g.scale.setScalar(.25);
+  if (flyTo === null) Sfx.hole();
+}
+function holeDepth() {
+  const P = BAL.hole; let z = -30, bs = 1e9;
+  for (const t of targets) {
+    if (!t.ent || !entAlive(t.ent) || t.z > -6) continue;
+    const lat = Math.hypot(t.x - player.x, t.y - player.y);
+    if (lat < 10 && lat < bs) { bs = lat; z = t.z; }
+  }
+  return clamp(z, P.maxZ, P.minZ);
+}
+function updateHoles(dt) {
+  for (const h of holes) {
+    if (!h.on) continue;
+    if (h.tz !== null) { // flying out
+      h.z -= BAL.hole.speed * dt; h.g.position.z = h.z;
+      flares.emit(h.x, h.y, h.z + .6, rnd(-1, 1), rnd(-1, 1), 6, h.col.r, h.col.g, h.col.b, .2, 2);
+      if (h.z <= h.tz) { h.z = h.tz; h.tz = null; Sfx.hole(); }
+      continue;
+    }
+    h.t += dt;
+    const grow = Math.min(1, h.t / .25) * h.scale, pulse = 1 + Math.sin(h.t * 18) * .05;
+    h.g.scale.setScalar(grow * pulse); h.rg.rotation.z += dt * 6; h.rg.rotation.x = 1.1;
+    h.halo.scale.setScalar(5 + Math.sin(h.t * 9)); h.halo.material.opacity = .8;
+    // swirl particles
+    for (let k = 0; k < 2; k++) {
+      const a = rnd(0, 6.283), r = h.pullR * rnd(.45, .9) * h.scale;
+      sparks.emit(h.x + Math.cos(a) * r, h.y + Math.sin(a) * r, h.z + rnd(-1, 1), -Math.sin(a) * 9 - Math.cos(a) * r * 2.2, Math.cos(a) * 9 - Math.sin(a) * r * 2.2, 0, h.col.r * .7, h.col.g * .7, h.col.b * .7, .4, 0);
+    }
+    // pull enemies
+    for (const e of enemies) {
+      if (e.dead) continue;
+      const dx = h.x - e.pos.x, dy = h.y - e.pos.y, dz = h.z - e.pos.z, d = Math.hypot(dx, dy, dz);
+      if (d > h.pullR || d < .01) continue;
+      const f = h.pull * (1 - d / h.pullR) + 10;
+      _v.set(dx / d, dy / d, dz / d);
+      if (e.type === 'drone') e.vel.addScaledVector(_v, f * dt);
+      else if (e.type === 'kami') { if (e.state === 'dash') { e.vel.lerp(_v, Math.min(1, 1.6 * dt)).normalize(); } else e.pos.addScaledVector(_v, Math.min(d, f * .2 * dt)); }
+      else e.pos.addScaledVector(_v, Math.min(d, f * .07 * dt));
+    }
+    // tick damage near the core, and zaps for the storm
+    if ((h.tt += dt) >= .25) {
+      h.tt -= .25;
+      for (const t of targets) if (t.ent && entAlive(t.ent) && Math.hypot(t.x - h.x, t.y - h.y, t.z - h.z) - t.r < 3.5 * h.scale) dmgEnt(t.ent, h.tick * .25, t.x, t.y, t.z, h.src);
+    }
+    if (h.zapN && (h.zt += dt) >= h.zapT) {
+      h.zt -= h.zapT; chainHit.length = 0;
+      for (let k = 0; k < h.zapN; k++) {
+        const t = nearestTarget(h.x, h.y, h.z, h.zapR, chainHit, false); if (!t) break;
+        chainHit.push(t.ent); addArc(h.x, h.y, h.z, t.x, t.y, t.z, h.col, .12); dmgEnt(t.ent, h.zapDmg, t.x, t.y, t.z, h.src);
+      }
+      if (chainHit.length) Sfx.zap();
+    }
+    // swallow enemy bullets
+    for (let k = 0; k < eBul.n; k++) {
+      const b = eBul.items[k]; if (b.t > 8) continue;
+      const dx = h.x - b.x, dy = h.y - b.y, dz = h.z - b.z, d = Math.hypot(dx, dy, dz);
+      if (d > h.eatR) continue;
+      if (d < 1.7 * h.scale + .4) { b.t = 99; stats.eaten++; continue; }
+      const f = 70 * dt / d; b.vx += dx * f; b.vy += dy * f; b.vz += dz * f;
+    }
+    if (h.t >= h.life) holeBurst(h);
+  }
+}
+function holeBurst(h) {
+  h.on = false; h.g.visible = false;
+  for (const t of targets) if (t.ent && entAlive(t.ent) && Math.hypot(t.x - h.x, t.y - h.y, t.z - h.z) - t.r * .5 < h.explR) dmgEnt(t.ent, h.explDmg, t.x, t.y, t.z, h.src);
+  for (let k = 0; k < eBul.n; k++) { const b = eBul.items[k]; if (b.t <= 8 && Math.hypot(h.x - b.x, h.y - b.y, h.z - b.z) < h.explR * .8) { b.t = 99; stats.eaten++; } }
+  if (h.kind === 'G') pop(h.x, h.y, h.z, 1.3, h.col);
+  else { const sh = shake; explode(h.x, h.y, h.z, h.kind === 'S' ? 1.6 : 1.3, h.col.clone().multiplyScalar(.5)); shake = Math.min(shake, sh + .2); }
+}
+
+// --- fused beam (laser + lightning)
+const beamCore = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 10, 1, true).rotateX(Math.PI / 2), glow(2.4, 3.2, 3));
+const beamGlow = new THREE.Mesh(beamCore.geometry, new THREE.MeshBasicMaterial({ color: WPN.LZ.col, transparent: true, opacity: .45, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+beamCore.visible = beamGlow.visible = false; scene.add(beamCore, beamGlow);
+const beam = { t: 0, ft: 0, hits: [] };
+function updateBeam(dt, on) {
+  beamCore.visible = beamGlow.visible = on;
+  if (!on) { beam.hits.length = 0; return; }
+  const P = BAL.beam, L = lvl(), z0 = -2.6, z1 = -150, w = P.width * (1 + Math.sin(menuT * 50) * .15);
+  for (const [m, r] of [[beamCore, w * .35], [beamGlow, w]]) { m.position.set(player.x, player.y, (z0 + z1) / 2); m.scale.set(r, r, z0 - z1); }
+  if ((beam.t += dt) >= P.tick) {
+    beam.t -= P.tick; beam.hits.length = 0;
+    for (const t of targets) {
+      if (!t.ent || !entAlive(t.ent) || t.z > -1) continue;
+      if (Math.hypot(t.x - player.x, t.y - player.y) < t.r * .85 + P.width) {
+        dmgEnt(t.ent, P.dmg + P.perLvl * (L - 1), player.x, player.y, t.z + t.r * .6, 'beam');
+        if (beam.hits.length < 6) beam.hits.push(t);
+      }
+    }
+    Sfx.zap();
+  }
+  if ((beam.ft += dt) >= P.forkT) {
+    beam.ft -= P.forkT;
+    for (const h of beam.hits) {
+      chainHit.length = 0; chainHit.push(h.ent);
+      for (let k = 0; k < P.forkN; k++) {
+        const t = nearestTarget(h.x, h.y, h.z, P.hop, chainHit, false); if (!t) break;
+        chainHit.push(t.ent); addArc(h.x, h.y, h.z, t.x, t.y, t.z, WPN.LZ.col, .12); dmgEnt(t.ent, P.forkDmg, t.x, t.y, t.z, 'beam');
+      }
+    }
+  }
+}
+
+// --- firing dispatch for everything except the v0.1 pulse laser
+function updateWeapons(dt) {
+  const W = curW(), L = lvl();
+  if (player.fused && !T_WPN) {
+    player.fusion -= BAL.fusion.drain * dt;
+    if (player.fusion <= 0) { player.fusion = 0; player.fused = null; toast('انتهى الدمج'); }
+  }
+  updateBeam(dt, !player.dead && curW() === 'LZ');
+  if (player.dead || W === 'L' || W === 'LZ') return;
+  if ((player.wcd -= dt) > 0) return;
+  const x = player.x, y = player.y;
+  if (W === 'M' || W === 'HM') {
+    const P = BAL.missile, n = P.count[L - 1] + (W === 'HM' ? BAL.grav.extra : 0), dmg = P.dmg * (1 + P.perLvl * (L - 1));
+    player.wcd = W === 'HM' ? BAL.grav.rate : P.rate; homCount.clear();
+    for (let i = 0; i < n; i++) {
+      const side = i % 2 ? -1 : 1, spread = (i >> 1) + 1;
+      spawnHom(W === 'HM' ? 'G' : 'M', x + side * 1.1, y - .2, -1, side * (6 + spread * 3), rnd(-2, 4), -P.v0, pickHoming(x, y, 0), dmg);
+    }
+    Sfx.launch();
+  } else if (W === 'LM') {
+    const P = BAL.needle; player.wcd = P.rate; homCount.clear();
+    for (const side of [-1, 1]) spawnHom('N', x + side * .9, y, -2, side * 8, 0, -P.v0, pickHoming(x, y, 0), P.dmg * (1 + P.perLvl * (L - 1)));
+    Sfx.shoot();
+  } else if (W === 'Z') {
+    player.wcd = fireChain() ? BAL.chain.rate[L - 1] : .08;
+  } else if (W === 'H') {
+    player.wcd = BAL.hole.cd[L - 1]; spawnHole('H', x, y, -3, holeDepth()); Sfx.launch();
+  } else if (W === 'HZ') {
+    player.wcd = BAL.storm.cd; spawnHole('S', x, y, -3, holeDepth()); Sfx.launch();
+  }
+}
+
+// --- escorts orbit the ship and fire small aimed bolts
+function updateEscortShips(dt) {
+  const n = state === 'playing' || state === 'shop' ? escortN() : 0;
+  escorts.forEach((s, i) => {
+    const a = menuT * 1.7 + i * Math.PI;
+    s.x = player.x + Math.cos(a) * 3.1; s.y = player.y + Math.sin(a) * 1.5; s.z = .8 + Math.sin(a) * .6;
+    s.g.visible = i < n && !player.dead;
+    s.g.position.set(s.x, s.y, s.z); s.g.rotation.set(player.vy * .02, 0, -player.vx * .04 + Math.sin(a) * .15);
+    if (s.g.visible && Math.random() < .5) flares.emit(s.x, s.y, s.z + .9, 0, 0, rnd(10, 16), .2, 1.2, .8, .08, 1);
+  });
+}
+function fireEscorts(dt) {
+  const n = escortN(), lv = Math.min(2, upg.escort - 1);
+  if (player.dead) return;
+  for (let i = 0; i < n; i++) {
+    const s = escorts[i];
+    if ((s.fireT -= dt) > 0) continue;
+    s.fireT = BAL.escort.rate[lv];
+    const t = nearestTarget(s.x, s.y, s.z, 90, null, true);
+    let vx = 0, vy = 0;
+    if (t) { const tt = Math.max(.05, (s.z - t.z) / 170); vx = clamp((t.x - s.x) / tt, -9, 9); vy = clamp((t.y - s.y) / tt, -9, 9); }
+    pBul.spawn(s.x, s.y, s.z - 1, vx, vy, -170, BAL.escort.dmg[lv], 'escort');
+  }
+}
+
+// --- crystals: pooled shards that drift to the ship
+const CRY_MAX = 320;
+const cryMesh = new THREE.InstancedMesh(new THREE.OctahedronGeometry(.32, 0), glow(.4, 3.2, 2.4), CRY_MAX);
+cryMesh.frustumCulled = false; cryMesh.count = 0; scene.add(cryMesh);
+const crys = Array.from({ length: CRY_MAX }, () => ({})); let cryN = 0;
+function dropCrystals(pos, n) {
+  for (let i = 0; i < n && cryN < CRY_MAX; i++) Object.assign(crys[cryN++], { x: pos.x, y: pos.y, z: pos.z, vx: rnd(-7, 7), vy: rnd(-7, 7), vz: rnd(-3, 5), t: 0, r: rnd(0, 6) });
+}
+function updateCrystals(dt) {
+  let i = 0;
+  while (i < cryN) {
+    const c = crys[i]; c.t += dt; c.r += dt * 4;
+    const home = c.t > 1.1 || c.z > -16;
+    if (home && !player.dead) {
+      const dx = player.x - c.x, dy = player.y - c.y, dz = -c.z, d = Math.hypot(dx, dy, dz) || 1, a = 70 + c.t * 40;
+      c.vx += dx / d * a * dt; c.vy += dy / d * a * dt; c.vz += dz / d * a * dt;
+      const dr = Math.max(0, 1 - 2.5 * dt); c.vx *= dr; c.vy *= dr; c.vz *= dr;
+    } else { const dr = Math.max(0, 1 - 2 * dt); c.vx *= dr; c.vy *= dr; c.vz = c.vz * dr + 14 * dt; }
+    c.x += c.vx * dt; c.y += c.vy * dt; c.z += c.vz * dt;
+    let gone = c.z > 14 || c.t > 9;
+    if (!gone && !player.dead && Math.hypot(c.x - player.x, c.y - player.y, c.z) < 2.4) { crystals++; Sfx.coin(); gone = true; sparks.emit(c.x, c.y, c.z, 0, 4, 4, .4, 3, 2.2, .25, 2); }
+    if (gone) { const L = crys[cryN - 1]; crys[cryN - 1] = c; crys[i] = L; cryN--; } else i++;
+  }
+  for (let k = 0; k < cryN; k++) { const c = crys[k]; _e.set(c.r, c.r * .7, 0); _q.setFromEuler(_e); _m.compose(_v.set(c.x, c.y, c.z), _q, _s.set(1, 1.5, 1)); cryMesh.setMatrixAt(k, _m); }
+  cryMesh.count = cryN; cryMesh.instanceMatrix.needsUpdate = true;
+}
+function clearWeapons() {
+  homN = 0; homMesh.count = 0; arcN = 0; arcGeo.setDrawRange(0, 0);
+  holes.forEach(h => { h.on = false; h.g.visible = false; });
+  cryN = 0; cryMesh.count = 0; beamCore.visible = beamGlow.visible = false;
+}
+
+// --- shop between waves
+const UPG = [
+  { k: 'shield', name: 'الدرع', cost: [15, 30, 50], desc: lv => `أقصى درع ${100 + 20 * (lv + 1)} بدل ${100 + 20 * lv}، ويُملأ الآن` },
+  { k: 'speed', name: 'السرعة', cost: [15, 30, 50], desc: () => 'حركة أسرع بـ 10٪، والمناورة تعود أسرع' },
+  { k: 'fire', name: 'قوة النار', cost: [20, 40, 60], desc: lv => `ضرر كل الأسلحة +12٪ (المجموع +${12 * (lv + 1)}٪)` },
+  { k: 'escort', name: 'السفن المرافقة', cost: [18, 35, 55], desc: lv => ['سفينة مرافقة تدور حولك وتطلق معك', 'سفينة مرافقة ثانية', 'المرافقتان تطلقان أسرع وأقوى'][lv] || '' },
+];
+let shopNext = 0;
+function openShop(next) {
+  for (let k = 0; k < cryN; k++) crystals++;
+  cryN = 0; cryMesh.count = 0;
+  state = 'shop'; shopNext = next;
+  $('hud').classList.add('hidden'); renderShop(); $('shop').classList.remove('hidden');
+  setTimeout(() => $('nextBtn').focus?.(), 50);
+}
+function closeShop() {
+  if (state !== 'shop') return;
+  $('shop').classList.add('hidden'); $('hud').classList.remove('hidden');
+  state = 'playing'; startWave(shopNext);
+}
+function buy(i) {
+  const u = UPG[i]; if (!u || state !== 'shop') return;
+  const lv = upg[u.k];
+  if (lv >= u.cost.length || crystals < u.cost[lv]) { Sfx.deny(); return; }
+  crystals -= u.cost[lv]; upg[u.k]++; Sfx.power();
+  if (u.k === 'shield') player.shield = maxSh();
+  renderShop();
+}
+function renderShop() {
+  $('shopCry').textContent = crystals;
+  const grid = $('shopGrid'); grid.textContent = '';
+  UPG.forEach((u, i) => {
+    const lv = upg[u.k], max = lv >= u.cost.length, b = document.createElement('button');
+    b.className = 'card'; b.disabled = max || crystals < u.cost[lv];
+    const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = `${i + 1}. ${u.name}`;
+    const pp = document.createElement('span'); pp.className = 'pp';
+    for (let k = 0; k < u.cost.length; k++) { const p = document.createElement('b'); if (k < lv) p.className = 'on'; pp.appendChild(p); }
+    const ds = document.createElement('span'); ds.className = 'ds'; ds.textContent = max ? 'في أقصى مستوى' : u.desc(lv);
+    const ct = document.createElement('span'); ct.className = 'ct'; ct.textContent = max ? '' : `${u.cost[lv]} كريستال`;
+    b.append(nm, pp, ds, ct); b.onclick = () => buy(i); grid.appendChild(b);
+  });
 }
 
 // ---------- game state ----------
@@ -771,17 +1357,28 @@ function clearWorld() {
   enemies.forEach(removeEnemy); enemies = []; swarms = [];
   powerups.forEach(p => scene.remove(p.g)); powerups = [];
   if (boss) { scene.remove(boss.g); boss = null; }
-  pBul.clear(); eBul.clear(); sparks.clear(); flares.clear();
+  pBul.clear(); eBul.clear(); sparks.clear(); flares.clear(); clearWeapons();
   $('boss').style.display = 'none';
 }
 function startGame(keepLoop) {
   Sfx.init(); clearWorld();
-  if (!keepLoop) { loop = 0; score = 0; kills = 0; player.wl = 1; }
-  Object.assign(player, { x: 0, y: 0, vx: 0, vy: 0, shield: 100, hull: 100, inv: 1.5, dashT: 0, dashCd: 0, dead: false, noHit: 9 });
+  if (!keepLoop) {
+    loop = 0; score = 0; kills = 0; player.wl = 1; crystals = 0; Object.assign(upg, { shield: 0, speed: 0, fire: 0, escort: 0 });
+    Object.assign(player, { wpn: 'L', alt: null, fusion: 0 }); sinceWpn = 16;
+    stats.dmg = {}; stats.kills = {}; stats.eaten = 0; stats.shots = 0;
+  }
+  Object.assign(player, { fused: null, fusReady: false, wcd: 0 });
+  if (T_WPN && !keepLoop) { player.wl = 3; player.wpn = 'L'; player.alt = 'Z'; player.fusion = 100; upg.escort = 2; }
+  Object.assign(player, { x: 0, y: 0, vx: 0, vy: 0, shield: maxSh(), hull: 100, inv: 1.5, dashT: 0, dashCd: 0, dead: false, noHit: 9 });
   P.g.visible = true; combo = 0; sinceDrop = 0;
-  ['menu', 'over', 'pause'].forEach(id => $(id).classList.add('hidden'));
+  ['menu', 'over', 'pause', 'shop'].forEach(id => $(id).classList.add('hidden'));
   $('hud').classList.remove('hidden');
-  state = 'playing'; startWave(location.hash === '#test-boss' ? 5 : 0);
+  $('tBtns').classList.toggle('hidden', !isMobile && !T_WPN);
+  $('dbg').classList.toggle('hidden', !T_WPN);
+  state = 'playing';
+  if (T_SHOP && !keepLoop) { crystals = 300; openShop(0); }
+  else if (keepLoop) openShop(0);
+  else startWave(T_BOSS ? 5 : 0);
 }
 function startWave(i) {
   wave = i; waveT = 0; evI = 0; between = 0;
@@ -799,7 +1396,7 @@ function updateWaves(dt) {
   }
   if (!w.boss && evI >= w.ev.length && enemies.length === 0) {
     between += dt;
-    if (between > 1.8 && wave < WAVES.length - 1) startWave(wave + 1);
+    if (between > 1.8 && wave < WAVES.length - 1) openShop(wave + 1);
   }
 }
 
@@ -819,19 +1416,19 @@ function hurtPlayer(dmg) {
 function fire() {
   const L = player.wl, x = player.x, y = player.y, z = -2.4, s = -170, dmg = L >= 5 ? 1.35 : 1;
   const pat = [[[0, 0]], [[-.35, 0], [.35, 0]], [[0, 0], [-.55, -1.6], [.55, 1.6]], [[-.3, 0], [.3, 0], [-.75, -2.8], [.75, 2.8]], [[0, 0], [-.4, -.6], [.4, .6], [-.85, -3.4], [.85, 3.4]]][L - 1];
-  for (const [ox, vx] of pat) pBul.spawn(x + ox, y, z, vx, 0, s, dmg);
+  for (const [ox, vx] of pat) pBul.spawn(x + ox, y, z, vx, 0, s, dmg, 'laser');
   Sfx.shoot();
 }
 
 const targets = [];
 function gatherTargets() {
   targets.length = 0;
-  for (const e of enemies) if (!e.dead) targets.push({ x: e.pos.x, y: e.pos.y, z: e.pos.z, r: e.r, e });
+  for (const e of enemies) if (!e.dead) targets.push({ x: e.pos.x, y: e.pos.y, z: e.pos.z, r: e.r, e, ent: e });
   if (boss && boss.state !== 'die') {
     if (boss.state === 'fight' || boss.state === 'enter') {
-      for (const t of boss.turrets) if (t.alive) { t.g.getWorldPosition(t.wp); targets.push({ x: t.wp.x, y: t.wp.y, z: t.wp.z, r: t.r, part: t }); }
+      for (const t of boss.turrets) if (t.alive) { t.g.getWorldPosition(t.wp); targets.push({ x: t.wp.x, y: t.wp.y, z: t.wp.z, r: t.r, part: t, ent: t }); }
       const c = boss.g.position;
-      targets.push({ x: c.x, y: c.y, z: c.z, r: boss.phase === 1 ? 5.6 : 4.3, part: boss.phase === 1 ? 'shield' : 'core' });
+      targets.push({ x: c.x, y: c.y, z: c.z, r: boss.phase === 1 ? 5.6 : 4.3, part: boss.phase === 1 ? 'shield' : 'core', ent: boss.phase === 1 ? null : 'core' });
     }
   }
 }
@@ -839,7 +1436,21 @@ function gatherTargets() {
 // ---------- input ----------
 const keys = {}; const ptr = { x: 0, y: 0, mode: 'none', last: 0 };
 const KM = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd' };
+const TEST_KEYS = { Digit1: 'L', Digit2: 'M', Digit3: 'Z', Digit4: 'H', Digit5: 'LZ', Digit6: 'HM', Digit7: 'HZ', Digit8: 'LM' };
 addEventListener('keydown', e => {
+  if (state === 'shop') {
+    const d = /^(Digit|Numpad)([1-4])$/.exec(e.code);
+    if (d) buy(+d[2] - 1);
+    if (e.code === 'Enter' || e.code === 'NumpadEnter') { closeShop(); e.preventDefault(); }
+    return;
+  }
+  if (T_WPN && state === 'playing') {
+    const t = TEST_KEYS[e.code];
+    if (t) { if (t.length === 1) { player.fused = null; if (player.wpn !== t) { player.alt = player.wpn; player.wpn = t; } } else { player.wpn = t[0]; player.alt = t[1]; player.fused = t; player.fusion = 100; } player.wcd = 0; toast(WPN[t].name); }
+    if (e.code === 'Digit0') { player.fused = null; toast('بلا دمج'); }
+  }
+  if (e.code === 'KeyQ') trySwap();
+  if (e.code === 'KeyF' || e.code === 'KeyE') tryFuse();
   if (KM[e.code]) { keys[KM[e.code]] = true; ptr.mode = 'keys'; e.preventDefault(); }
   if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'Space') { tryDash(); e.preventDefault(); }
   if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
@@ -854,6 +1465,11 @@ renderer.domElement.addEventListener('pointermove', e => {
 });
 renderer.domElement.addEventListener('mousedown', e => { if (e.button === 2 || e.button === 1) tryDash(); });
 renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
+let lastWheel = 0;
+renderer.domElement.addEventListener('wheel', e => { e.preventDefault(); const n = performance.now(); if (n - lastWheel > 250) { lastWheel = n; trySwap(); } }, { passive: false });
+$('swapBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); trySwap(); });
+$('fuseBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); tryFuse(); });
+$('nextBtn').onclick = closeShop;
 let touch = null, lastTap = 0;
 renderer.domElement.addEventListener('touchstart', e => {
   e.preventDefault();
@@ -875,7 +1491,7 @@ function tryDash() {
   let dx = (keys.r ? 1 : 0) - (keys.l ? 1 : 0), dy = (keys.u ? 1 : 0) - (keys.d ? 1 : 0);
   if (!dx && !dy) { dx = Math.sign(player.vx) || 1; dy = Math.abs(player.vy) > 3 ? Math.sign(player.vy) : 0; }
   const l = Math.hypot(dx, dy); player.dvx = dx / l * 46; player.dvy = dy / l * 46;
-  player.dashT = .2; player.dashCd = 1.4; player.inv = Math.max(player.inv, .38);
+  player.dashT = .2; player.dashCd = dashMax(); player.inv = Math.max(player.inv, .38);
   Sfx.dash(); ring(player.x, player.y, 0, 4, new THREE.Color(1.6, 1, 3.2), .35);
 }
 function togglePause() {
@@ -907,12 +1523,13 @@ renderHS($('hsMenu'), getHS());
 
 function endGame(won) {
   if (state === 'over') return;
+  crystals += cryN; clearWeapons();
   state = 'over'; $('hud').classList.add('hidden');
   const waveTxt = won ? 'انتصار' : `الموجة ${wave + 1}` + (loop ? ` (جولة ${loop + 1})` : '');
   const entry = { s: score, w: waveTxt, d: Date.now() };
   const top = saveHS(entry);
   $('ovT').textContent = won ? 'انتصار! سقطت أم الخلية' : 'دُمّرت سفينتك';
-  $('ovS').textContent = score.toLocaleString('en'); $('ovW').textContent = wave + 1; $('ovK').textContent = kills;
+  $('ovS').textContent = score.toLocaleString('en'); $('ovW').textContent = wave + 1; $('ovK').textContent = kills; $('ovC').textContent = crystals;
   $('ovRec').textContent = top[0] === entry ? 'رقم قياسي جديد!' : '';
   $('endlessBtn').classList.toggle('hidden', !won);
   renderHS($('hsOver'), top, entry);
@@ -922,13 +1539,13 @@ $('startBtn').onclick = () => startGame(false);
 $('againBtn').onclick = () => startGame(false);
 $('endlessBtn').onclick = () => { loop++; startGame(true); };
 $('resumeBtn').onclick = togglePause;
-const toMenu = () => { clearWorld(); state = 'menu'; ['over', 'pause', 'hud'].forEach(id => $(id).classList.add('hidden')); $('menu').classList.remove('hidden'); renderHS($('hsMenu'), getHS()); P.g.visible = true; player.dead = false; };
+const toMenu = () => { clearWorld(); state = 'menu'; ['over', 'pause', 'hud', 'shop'].forEach(id => $(id).classList.add('hidden')); $('menu').classList.remove('hidden'); renderHS($('hsMenu'), getHS()); P.g.visible = true; player.dead = false; };
 $('menuBtn').onclick = toMenu; $('quitBtn').onclick = toMenu;
 
 // ---------- main update ----------
 let lastHud = '';
 function updateHUD() {
-  const k = `${score}|${mult()}|${combo}|${player.shield | 0}|${player.hull | 0}|${player.wl}|${(player.dashCd * 10) | 0}|${boss ? 1 : 0}`;
+  const k = `${score}|${mult()}|${combo}|${player.shield | 0}|${player.hull | 0}|${player.wl}|${(player.dashCd * 10) | 0}|${boss ? 1 : 0}|${player.wpn}${player.alt}${player.fused}|${player.fusion | 0}|${crystals}|${upg.shield}`;
   if (boss) {
     const tot = boss.turrets.reduce((a, t) => a + Math.max(0, t.hp), 0) + Math.max(0, boss.coreHp);
     const max = boss.turrets.reduce((a, t) => a + t.max, 0) + boss.coreMax;
@@ -937,25 +1554,33 @@ function updateHUD() {
   if (k === lastHud) return; lastHud = k;
   $('score').textContent = score.toLocaleString('en');
   $('combo').textContent = combo >= 5 ? `كومبو ${combo} · ×${mult()}` : '';
-  $('shB').style.width = player.shield + '%'; $('huB').style.width = player.hull + '%';
+  $('shB').style.width = (player.shield / maxSh() * 100) + '%'; $('huB').style.width = player.hull + '%';
   [...$('pips').children].forEach((b, i) => b.classList.toggle('on', i < player.wl));
-  $('dashI').style.width = ((1 - player.dashCd / 1.4) * 100) + '%';
+  $('dashI').style.width = ((1 - player.dashCd / dashMax()) * 100) + '%';
+  const W = WPN[curW()], fk = fuseKey(player.wpn, player.alt), ready = !player.fused && fk && player.fusion >= 100;
+  $('wNow').textContent = W.name; $('wNow').style.color = W.css;
+  $('wAlt').textContent = player.fused ? `دمج: ${WPN[player.fused[0]].name} + ${WPN[player.fused[1]].name}` : player.alt ? `المخزّن: ${WPN[player.alt].name} (Q)` : 'لا سلاح مخزّن';
+  $('fusI').style.width = player.fusion + '%'; $('fus').classList.toggle('full', !!ready || !!player.fused);
+  $('fusH').textContent = player.fused ? 'الدمج نشط' : !player.alt ? 'اجمع سلاحاً ثانياً للدمج' : !fk ? 'هذان السلاحان لا يندمجان' : ready ? `F: ${WPN[fk].name}` : `يندمجان: ${WPN[fk].name}`;
+  $('fuseBtn').classList.toggle('dim', !ready);
+  $('cryN').textContent = crystals;
 }
 
 function updatePlayer(dt) {
   if (player.dead) { deadT += dt; if (deadT > 2.2) endGame(false); return; }
   player.inv = Math.max(0, player.inv - dt); player.dashCd = Math.max(0, player.dashCd - dt);
-  player.noHit += dt; if (player.noHit > 2.5) player.shield = Math.min(100, player.shield + 7 * dt);
+  player.noHit += dt; if (player.noHit > 2.5) player.shield = Math.min(maxSh(), player.shield + (7 + 3 * upg.shield) * dt);
   const kx = (keys.r ? 1 : 0) - (keys.l ? 1 : 0), ky = (keys.u ? 1 : 0) - (keys.d ? 1 : 0);
   let tvx = 0, tvy = 0;
-  if (kx || ky) { const l = Math.hypot(kx, ky); tvx = kx / l * 21; tvy = ky / l * 21; }
-  else if (ptr.mode === 'mouse' || ptr.mode === 'touch') { tvx = clamp((ptr.x - player.x) * 9, -30, 30); tvy = clamp((ptr.y - player.y) * 9, -30, 30); }
+  const sp = spdMul();
+  if (kx || ky) { const l = Math.hypot(kx, ky); tvx = kx / l * 21 * sp; tvy = ky / l * 21 * sp; }
+  else if (ptr.mode === 'mouse' || ptr.mode === 'touch') { tvx = clamp((ptr.x - player.x) * 9 * sp, -30 * sp, 30 * sp); tvy = clamp((ptr.y - player.y) * 9 * sp, -30 * sp, 30 * sp); }
   if (player.dashT > 0) { player.dashT -= dt; tvx = player.dvx; tvy = player.dvy; flares.emit(player.x, player.y, .5, 0, 0, 12, .5, .35, 1.1, .25); }
   const a = Math.min(1, dt * (player.dashT > 0 ? 30 : 11));
   player.vx += (tvx - player.vx) * a; player.vy += (tvy - player.vy) * a;
   player.x = clamp(player.x + player.vx * dt, -BX, BX); player.y = clamp(player.y + player.vy * dt, -BY, BY);
   if (player.dashT > 0 && ptr.mode !== 'keys') { ptr.x = player.x; ptr.y = player.y; }
-  if ((player.fireT -= dt) <= 0) { player.fireT = 1 / 9; fire(); }
+  if (curW() === 'L' && (player.fireT -= dt) <= 0) { player.fireT = 1 / 9; fire(); }
 }
 
 function updateGame(dt) {
@@ -965,6 +1590,12 @@ function updateGame(dt) {
   if (boss) updateBoss(dt);
   updatePowerups(dt);
   gatherTargets();
+  updateWeapons(dt);
+  fireEscorts(dt);
+  updateHoms(dt);
+  updateHoles(dt);
+  updateCrystals(dt);
+  if (T_WPN) updateDbg(dt);
   pBul.update(dt, b => {
     const z0 = b.z; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
     if (b.z < -230) return false;
@@ -973,7 +1604,7 @@ function updateGame(dt) {
       if (t.z <= z0 + t.r && t.z >= b.z - t.r) {
         const dx = b.x - t.x, dy = b.y - t.y;
         if (dx * dx + dy * dy < t.r * t.r) {
-          if (t.e) hitEnemy(t.e, b.dmg, b.x, b.y, t.z + t.r * .6); else bossHit(b.dmg, b.x, b.y, t.z + t.r * .6, t.part);
+          if (t.ent) dmgEnt(t.ent, b.dmg, b.x, b.y, t.z + t.r * .6, b.src); else bossHit(b.dmg, b.x, b.y, t.z + t.r * .6, t.part);
           return false;
         }
       }
@@ -995,6 +1626,13 @@ function updateGame(dt) {
   if (comboT > 0 && (comboT -= dt) <= 0) combo = 0;
   updateHUD();
 }
+let dbgT = 0, dbgLast = 0;
+function updateDbg(dt) {
+  if ((dbgT += dt) < 1) return;
+  const tot = Object.values(stats.dmg).reduce((a, b) => a + b, 0);
+  $('dbg').textContent = `${WPN[curW()].name} · ضرر/ثانية ${((tot - dbgLast) / dbgT).toFixed(1)} · رصاص مبتلع ${stats.eaten} · 1-8 تبديل، 0 إلغاء الدمج`;
+  dbgLast = tot; dbgT = 0;
+}
 
 const camTarget = new THREE.Vector3(), camLook = new THREE.Vector3();
 let menuT = 0;
@@ -1010,6 +1648,7 @@ function updateShipVisual(dt) {
   pLight.position.set(player.x, player.y + 1, 1.5);
   reticle.visible = state === 'playing' && !player.dead;
   reticle.position.set(player.x, player.y, -26);
+  updateEscortShips(dt);
   if (P.g.visible) for (const s of [-.5, .5]) {
     _v.set(s, -.07, 1.6).applyEuler(P.g.rotation).add(P.g.position);
     flares.emit(_v.x, _v.y, _v.z, rnd(-.3, .3), rnd(-.3, .3), rnd(16, 24), .12, .45, .9, .11, 1);
@@ -1033,13 +1672,20 @@ function frame(now) {
   updateBackdrop(dt, state === 'playing' ? 1 : .6);
   if (state === 'playing') updateGame(dt);
   updateShipVisual(dt);
-  sparks.update(dt); flares.update(dt); updateRings(dt);
+  sparks.update(dt); flares.update(dt); updateRings(dt); updateArcs(dt);
   updateCamera(dt);
   composer.render();
 }
 camera.position.set(0, 5, camZ);
 requestAnimationFrame(frame);
-if (location.hash.startsWith('#test')) window.__vs = { player, get enemies() { return enemies; }, get score() { return score; }, get boss() { return boss; }, get state() { return state; } };
+if (TEST) window.__vs = {
+  player, get enemies() { return enemies; }, get score() { return score; }, get boss() { return boss; }, get state() { return state; },
+  // v0.2 helpers
+  get wave() { return wave; }, get crystals() { return crystals; }, set crystals(v) { crystals = v; }, upg, stats, BAL, HOLE, WPN,
+  get loose() { return { crystals: cryN, homing: homN, holes: holes.filter(h => h.on).length, arcs: arcN, enemyBullets: eBul.n }; },
+  give(t) { player.fused = null; if (t.length === 1) { if (player.wpn !== t) { player.alt = player.wpn; player.wpn = t; } } else { player.wpn = t[0]; player.alt = t[1]; player.fused = t; } player.fusion = 100; player.wcd = 0; },
+  fuse: tryFuse, swap: trySwap, buy, openShop, closeShop, startWave, start: () => startGame(false),
+};
 }
 </script>
 </body>
