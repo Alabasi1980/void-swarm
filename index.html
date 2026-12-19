@@ -830,7 +830,7 @@ function collect(type, g) {
 const BAL = {
   missile: { rate: .6, count: [2, 2, 3, 4, 4], dmg: 1.6, perLvl: .15, splash: 3.2, splashMul: .5, v0: 18, vMax: 52, acc: 90, turn: 5, life: 3.5 },
   chain: { rate: [.32, .3, .27, .25, .23], hits: [2, 3, 4, 5, 5], dmg: 2.1, perLvl: .3, falloff: .85, range: 70, lateral: 9, hop: 10, jam: .45, vsBoss: .7 },
-  hole: { cd: [2.6, 2.4, 2.2, 2.0, 1.8], speed: 70, maxZ: -50, minZ: -12, guardZ: -6, follow: 12 },
+  hole: { cd: [3.6, 3.2, 2.8, 2.5, 2.2], speed: 70, maxZ: -50, minZ: -12, guardZ: -6, follow: 12 },
   beam: { tick: .1, dmg: 2.8, perLvl: .3, width: .5, forkT: .2, forkN: 2, forkDmg: 1.4, hop: 10 },
   grav: { rate: .6, extra: 0, splash: 4.5, splashMul: .7 },
   storm: { cd: 1.8 },
@@ -840,11 +840,12 @@ const BAL = {
 };
 // singularity presets: H = black hole, G = gravity-missile impact, S = horizon storm
 // guard: the hole sits just ahead of the ship and follows it, so it catches shots aimed at the ship
-// bPull: how hard it bends enemy bullets in; core: radius that swallows them; ret*: swallowed shots fired back on burst
+// bPull: how hard it bends enemy bullets in; core: radius that swallows them; cap: bullets it can hold before it bursts early;
+// ret*: swallowed shots fired back on burst (retMin of them even when it ate nothing)
 const HOLE = {
-  H: { life: 2, pullR: 11, pull: 40, eatR: 10, bPull: 160, core: 2.6, tick: 3, zapN: 0, zapR: 0, zapT: 0, zapDmg: 0, explDmg: 6, explLvl: 1.5, explR: 8, scale: .8, guard: true, retMin: 3, retN: 12, retDmg: 1.2, retLvl: .15, src: 'hole' },
-  G: { life: .75, pullR: 7, pull: 34, eatR: 5, bPull: 70, core: 0, tick: 0, zapN: 0, zapR: 0, zapT: 0, zapDmg: 0, explDmg: 1.5, explLvl: .3, explR: 5, scale: .6, guard: false, retMin: 0, retN: 0, retDmg: 0, retLvl: 0, src: 'grav' },
-  S: { life: 3, pullR: 13, pull: 46, eatR: 10, bPull: 70, core: 0, tick: 1.2, zapN: 4, zapR: 16, zapT: .22, zapDmg: 1.5, explDmg: 8, explLvl: 1.5, explR: 9, scale: 1.25, guard: false, retMin: 0, retN: 0, retDmg: 0, retLvl: 0, src: 'storm' },
+  H: { life: 1.6, cap: 6, aimR: 2.5, pullR: 11, pull: 40, eatR: 10, bPull: 160, core: 2.6, tick: 3, zapN: 0, zapR: 0, zapT: 0, zapDmg: 0, explDmg: 6, explLvl: 1.5, explR: 8, scale: .8, guard: true, retMin: 0, retN: 6, retDmg: .8, retLvl: .1, src: 'hole' },
+  G: { life: .75, cap: 0, pullR: 7, pull: 34, eatR: 5, bPull: 70, core: 0, tick: 0, zapN: 0, zapR: 0, zapT: 0, zapDmg: 0, explDmg: 1.5, explLvl: .3, explR: 5, scale: .6, guard: false, retMin: 0, retN: 0, retDmg: 0, retLvl: 0, src: 'grav' },
+  S: { life: 3, cap: 0, pullR: 13, pull: 46, eatR: 10, bPull: 70, core: 0, tick: 1.2, zapN: 4, zapR: 16, zapT: .22, zapDmg: 1.5, explDmg: 8, explLvl: 1.5, explR: 9, scale: 1.25, guard: false, retMin: 0, retN: 0, retDmg: 0, retLvl: 0, src: 'storm' },
 };
 const WPN = {
   L: { name: 'الليزر النبضي', col: new THREE.Color(.4, 2.4, 3.2), css: '#4fe3ff' },
@@ -1158,6 +1159,7 @@ function updateHoles(dt) {
       const b = eBul.items[k]; if (b.t > 8) continue;
       const dx = h.x - b.x, dy = h.y - b.y, dz = h.z - b.z, d = Math.hypot(dx, dy, dz);
       if (d > h.eatR) continue;
+      if (h.guard && !aimedAtShip(b)) continue; // only shots that would hit the ship use up its room
       if (d < Math.max(h.core, 1.7 * h.scale + .4)) { b.t = 99; stats.eaten++; h.ate++; continue; }
       if (h.guard) { // capture: turn the shot toward the core so it can't slip past into the ship
         const sp = Math.hypot(b.vx, b.vy, b.vz), k = Math.min(1, h.bPull * .05 * dt);
@@ -1166,8 +1168,15 @@ function updateHoles(dt) {
       }
       const f = h.bPull * dt / d; b.vx += dx * f; b.vy += dy * f; b.vz += dz * f;
     }
-    if (h.t >= h.life) holeBurst(h);
+    if (h.t >= h.life || (h.cap && h.ate >= h.cap)) holeBurst(h);
   }
+}
+// would this enemy shot pass close to the ship if nothing changed?
+function aimedAtShip(b) {
+  const rx = player.x - b.x, ry = player.y - b.y, rz = 0 - b.z, vv = b.vx * b.vx + b.vy * b.vy + b.vz * b.vz;
+  const tc = (rx * b.vx + ry * b.vy + rz * b.vz) / vv;
+  if (tc < 0) return false;
+  return Math.hypot(rx - b.vx * tc, ry - b.vy * tc, rz - b.vz * tc) < HOLE.H.aimR;
 }
 function holeBurst(h) {
   h.on = false; h.g.visible = false;
